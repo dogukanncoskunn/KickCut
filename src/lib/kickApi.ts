@@ -51,41 +51,75 @@ const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const obj = (v: unknown): Raw | null => (v && typeof v === "object" ? (v as Raw) : null);
 
-/** Map one `livestream`-shaped record to the card the UI renders. */
-function toVod(ls: Raw, channelHint: string, uuidHint?: string, sourceHint?: string): Vod | null {
-  const masterUrl = str(sourceHint) ?? str(ls.source);
-  const uuid = str(uuidHint) ?? str(obj(ls.video)?.uuid);
-  if (!masterUrl || !uuid) return null;
+/*
+ * Since 2026-12 the VOD data lives on Kick's newer web API, the same one
+ * kick.com's own video pages read. The old `kick.com/api/v2/.../videos` list
+ * now carries an empty `source`, and `GET /api/v1/video/{uuid}` answers 405.
+ * On the web API the list leaves `recording_url` empty too; only the
+ * single-video record fills it, so every card costs one extra GET.
+ */
+const WEB_API = "https://web.kick.com/api/v1";
+
+/** Map one web-API video record to the card the UI renders. */
+function toVod(v: Raw, channelHint: string): Vod | null {
+  const masterUrl = str(v.recording_url);
+  const id = str(v.id);
+  if (!masterUrl || !id) return null;
 
   return {
-    uuid,
-    title: str(ls.session_title) ?? "Untitled broadcast",
-    channel: str(obj(ls.channel)?.slug) ?? channelHint,
-    startedAt: str(ls.start_time) ?? str(ls.created_at) ?? "",
-    durationMs: Math.max(0, Math.round(num(ls.duration))),
-    views: Math.max(0, Math.round(num(ls.views))),
-    thumbnail: str(obj(ls.thumbnail)?.src),
+    uuid: id,
+    title: str(v.title) ?? "Untitled broadcast",
+    channel: str(obj(v.channel)?.slug) ?? channelHint,
+    startedAt: str(v.start_time) ?? "",
+    // The web API reports seconds; the rest of the app works in milliseconds.
+    durationMs: Math.max(0, Math.round(num(v.duration) * 1000)),
+    views: Math.max(0, Math.round(num(v.viewer_count))),
+    thumbnail: str(obj(v.thumbnail)?.src),
     masterUrl,
   };
+}
+
+/** The web API addresses channels by numeric id; the user knows the slug. */
+async function channelId(slug: string): Promise<number> {
+  const res = await fetch(`${API}/v2/channels/${encodeURIComponent(slug)}`, {
+    headers: { Accept: "application/json" },
+  }).catch(() => {
+    throw new Error("Could not reach Kick. Check your connection and try again.");
+  });
+  if (!res.ok && res.status !== 404) throw new Error(`Kick answered ${res.status}.`);
+  const id = res.ok ? num(obj(await res.json().catch(() => null))?.id) : 0;
+  if (!id) throw new Error(`No channel named "${slug}" was found on Kick.`);
+  return id;
+}
+
+async function videoRecord(chId: number, videoId: string): Promise<Raw | null> {
+  return obj(obj(await getJson(`${WEB_API}/channels/${chId}/videos/${encodeURIComponent(videoId)}`))?.data);
 }
 
 /**
  * Past broadcasts for a channel, newest first.
  *
- * The endpoint is not paginated - `?page=2` returns the same page - so this is
- * the most recent broadcasts and nothing older. Anything past that has to come
- * in through `resolveVod`.
+ * This is the most recent broadcasts and nothing older. Anything past that has
+ * to come in through `resolveVod`.
  */
 export async function channelVods(input: string): Promise<Vod[]> {
   // A pasted channel URL is a natural thing to type into a "channel" box.
   const slug = input.trim().replace(/\/+$/, "").split(/[/\s]/).pop()?.toLowerCase() ?? "";
   if (!slug) throw new Error("Type a channel name first.");
 
-  const raw = await getJson(`${API}/v2/channels/${encodeURIComponent(slug)}/videos`);
-  if (!Array.isArray(raw)) throw new Error(`No channel named "${slug}" was found on Kick.`);
+  const chId = await channelId(slug);
+  const list = obj(await getJson(`${WEB_API}/channels/${chId}/videos`))?.data;
+  if (!Array.isArray(list)) throw new Error(`No channel named "${slug}" was found on Kick.`);
 
-  const vods = raw
-    .map((entry) => (obj(entry) ? toVod(obj(entry)!, slug) : null))
+  // One record failing should cost one card, not the whole list.
+  const records = await Promise.all(
+    list.map((entry) => {
+      const id = str(obj(entry)?.id);
+      return id ? videoRecord(chId, id).catch(() => null) : null;
+    }),
+  );
+  const vods = records
+    .map((r) => (r ? toVod(r, slug) : null))
     .filter((v): v is Vod => v !== null);
 
   if (vods.length === 0) {
@@ -106,20 +140,26 @@ export function extractUuid(input: string): string | null {
   return m ? m[0].toLowerCase() : null;
 }
 
+/** The channel slug in a `kick.com/<channel>/videos/<id>` page address. */
+function extractSlug(input: string): string | null {
+  const m = input.match(/kick\.com\/([A-Za-z0-9_-]+)\/videos\//i);
+  return m ? m[1].toLowerCase() : null;
+}
+
 /** Resolve a pasted VOD reference to the same shape a library card carries. */
 export async function resolveVod(input: string): Promise<Vod> {
   const uuid = extractUuid(input);
-  if (!uuid) {
-    throw new Error("That does not look like a Kick VOD link. Paste the address of the video page.");
+  const slug = extractSlug(input);
+  if (!uuid || !slug) {
+    throw new Error(
+      "That does not look like a Kick VOD link. Paste the full address of the video page (kick.com/channel/videos/...).",
+    );
   }
 
-  const raw = obj(await getJson(`${API}/v1/video/${uuid}`));
-  const ls = obj(raw?.livestream);
-  if (!raw || !ls) {
-    throw new Error("That VOD exists but carries no broadcast data, so it cannot be downloaded.");
-  }
+  const raw = await videoRecord(await channelId(slug), uuid);
+  if (!raw) throw new Error("Kick has no record of that - the VOD may have expired or been deleted.");
 
-  const vod = toVod(ls, "", str(raw.uuid) ?? uuid, str(raw.source) ?? undefined);
+  const vod = toVod(raw, slug);
   if (!vod) throw new Error("That VOD has no playable stream - it may still be processing.");
   return vod;
 }

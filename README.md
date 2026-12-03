@@ -84,7 +84,8 @@ four hosts:
 
 | Host | Why |
 |---|---|
-| `kick.com` | broadcast list and VOD metadata |
+| `kick.com` | channel lookup (slug to id) |
+| `web.kick.com` | broadcast list, VOD metadata and thumbnails |
 | `stream.kick.com` | the playlists and the video segments |
 | `gyan.dev` | the one-time FFmpeg download |
 | `github.com` | mirror for that download |
