@@ -23,6 +23,20 @@
 //! continuous input there is nothing to correct. The stream already carries the
 //! timestamps the broadcaster's encoder wrote.
 //!
+//! **`-dts_delta_threshold 1`** closes the hole a dropped broadcast leaves.
+//! When a stream drops and reconnects, Kick's playlist leaves the lost
+//! segments out and marks an `#EXT-X-DISCONTINUITY`, but the timestamps on
+//! either side still carry the wall-clock gap. Kick's player skips it, and so
+//! does our timeline, which is the sum of the segment durations. ffmpeg only
+//! closes a timestamp jump larger than its threshold, ten seconds by default,
+//! and a reconnect is often shorter - measured on a real VOD, one missing
+//! ten-second segment jumped 10.00 s, exactly on the line. Below it the jump
+//! is copied into the MP4: the picture freezes for the length of the gap
+//! while players and editors run the audio straight through it, so the sound
+//! arrives early from there on, and every further drop adds to it. At one
+//! second the jump is closed on both streams together; no continuous encode
+//! comes near that (frames are 16-33 ms apart).
+//!
 //! Where a copy still cannot win is across a discontinuity that changes the
 //! encode itself. For that there is the re-encode mode, offered whenever the
 //! chosen range spans a break.
@@ -173,6 +187,9 @@ pub fn build_args(request: &MuxRequest) -> Vec<String> {
      * be here - +genpts, -avoid_negative_ts, -video_track_timescale - existed
      * to paper over artefacts of the concat demuxer that no longer occur.
      */
+    // Close a dropped-broadcast gap instead of copying it in - see the module
+    // notes. An input option, so it goes before -i.
+    args.extend(["-dts_delta_threshold".into(), "1".into()]);
     if trim_offset > 0.05 {
         args.push("-ss".into());
         args.push(format!("{trim_offset:.3}"));
@@ -531,6 +548,22 @@ mod tests {
         }
     }
 
+    /// A reconnect shorter than ffmpeg's default ten-second threshold left a
+    /// frozen picture and early audio in the MP4. Both modes must close it.
+    #[test]
+    fn a_dropped_broadcast_gap_is_closed_before_the_input() {
+        for mode in [MuxMode::Copy, MuxMode::Reencode] {
+            let args = args_of(mode, 1.3);
+            let flag = args
+                .iter()
+                .position(|a| a == "-dts_delta_threshold")
+                .unwrap_or_else(|| panic!("threshold missing in {mode:?} mode"));
+            assert_eq!(args[flag + 1], "1");
+            let input = args.iter().position(|a| a == "-i").expect("-i");
+            assert!(flag < input, "an input option must precede -i");
+        }
+    }
+
     /// The input must be one file, not a list of them.
     /*
      * The rate the frame count is weighed against.
@@ -685,6 +718,89 @@ mod tests {
         let frames = numbers.next().unwrap_or(0.0);
         assert!(seconds > 0.0 && frames > 0.0, "could not read the source: {text}");
         frames / seconds
+    }
+
+    /// A reconnect gap shorter than ffmpeg's default threshold is closed.
+    ///
+    /// Two six-second segments whose timestamps are five seconds apart, which
+    /// is what a short drop looks like in a Kick VOD. Before the fix the MP4
+    /// came out at eleven seconds with a frozen picture in the middle.
+    ///
+    /// `#[ignore]`d: it needs a real ffmpeg, but no network. Run with
+    ///   KICKCUT_TEST_FFMPEG_DIR=<folder with ffmpeg and ffprobe>
+    ///   cargo test -- --ignored a_short_reconnect_gap
+    #[tokio::test]
+    #[ignore = "needs a real ffmpeg"]
+    async fn a_short_reconnect_gap_is_closed_in_the_mp4() {
+        let ffmpeg_dir = PathBuf::from(
+            std::env::var("KICKCUT_TEST_FFMPEG_DIR").expect("set KICKCUT_TEST_FFMPEG_DIR"),
+        );
+        let tools = Tools {
+            ffmpeg: ffmpeg_dir.join(format!("ffmpeg{}", crate::ffmpeg::EXE)),
+            ffprobe: ffmpeg_dir.join(format!("ffprobe{}", crate::ffmpeg::EXE)),
+        };
+        let dir = std::env::temp_dir().join("kickcut-e2e-gap");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // 0.ts covers 0-6 s; 1.ts is stamped from 11 s, so 5 s are missing.
+        for (index, offset) in [(0, "0"), (1, "11")] {
+            let status = tokio::process::Command::new(&tools.ffmpeg)
+                .args([
+                    "-v",
+                    "error",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc=size=320x180:rate=30",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=frequency=440:sample_rate=48000",
+                    "-t",
+                    "6",
+                    "-c:v",
+                    "mpeg2video",
+                    "-c:a",
+                    "aac",
+                    "-output_ts_offset",
+                    offset,
+                    "-f",
+                    "mpegts",
+                ])
+                .arg(dir.join(format!("{index}.ts")))
+                .status()
+                .await
+                .expect("run ffmpeg");
+            assert!(status.success(), "could not synthesise segment {index}");
+        }
+
+        let joined = join_segments(&dir, 0, 1).await.expect("join");
+        let output = dir.join("clip.mp4");
+        run(
+            &tools,
+            &MuxRequest {
+                source: joined,
+                output: output.clone(),
+                mode: MuxMode::Copy,
+                trim_offset: 0.0,
+                output_seconds: 0.0,
+                frame_rate: 30.0,
+            },
+            &AtomicBool::new(false),
+            &|_| {},
+        )
+        .await
+        .expect("ffmpeg should produce a file");
+
+        let verified = verify(&tools, &output, 12.0, 30.0).await.expect("verify");
+        assert!(
+            (verified.seconds - 12.0).abs() < 0.5,
+            "the gap was copied in: {:.2}s instead of 12s",
+            verified.seconds
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]
