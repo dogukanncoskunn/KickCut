@@ -143,7 +143,7 @@ circumvent any protection. What you do with the file is your responsibility.
 
 ## License
 
-Copyright (C) 2026 unsatisfied0
+Copyright (C) 2026 unsatisfied0 ([@dogukanncoskunn](https://github.com/dogukanncoskunn))
 
 KickCut is free software under the [GNU General Public License v3.0](LICENSE).
 You may use, change and share it, but any copy or modified version you
