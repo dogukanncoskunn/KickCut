@@ -90,11 +90,13 @@ four hosts:
 | `gyan.dev` | the one-time FFmpeg download |
 | `github.com` | mirror for that download |
 
-On disk it keeps its FFmpeg copy, a small JSON record per queued job, and the
-segments of downloads still in progress — all under its own folder in
-`%APPDATA%`, plus a WebView2 profile in `%LOCALAPPDATA%`. Uninstalling offers
-to remove all of it; videos you have already saved are never touched, because
-they live in the folder you chose.
+On disk it keeps its FFmpeg copy and a small JSON record per queued job under
+its own folder in `%APPDATA%`, plus a WebView2 profile in `%LOCALAPPDATA%`.
+Uninstalling offers to remove all of it; videos you have already saved are
+never touched, because they live in the folder you chose. The segments of a
+download still in progress sit in a `.kickcut-parts` folder inside that same
+output folder, so a long VOD needs space on the drive you save to, not on `C:`;
+they are deleted when the download finishes.
 
 ## Building it
 

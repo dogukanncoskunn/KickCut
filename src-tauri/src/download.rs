@@ -216,11 +216,28 @@ fn jobs_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| format!("This machine's application data folder could not be located: {e}"))
 }
 
-fn parts_dir(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
-    app.path()
+/// Segments live beside the output, on the disk the user picked: a VOD can be
+/// tens of gigabytes, and writing it to the system drive first fills `C:` even
+/// when the clip is saved elsewhere. A job started by an older version keeps
+/// its segments where they already are, so it still resumes.
+fn parts_dir(app: &AppHandle, job: &Job) -> Result<PathBuf, String> {
+    let legacy = app
+        .path()
         .app_data_dir()
-        .map(|d| d.join("parts").join(id))
-        .map_err(|e| format!("This machine's application data folder could not be located: {e}"))
+        .map(|d| d.join("parts").join(&job.id))
+        .map_err(|e| format!("This machine's application data folder could not be located: {e}"))?;
+    if legacy.is_dir() {
+        return Ok(legacy);
+    }
+    Ok(Path::new(&job.output_dir).join(".kickcut-parts").join(&job.id))
+}
+
+/// Delete a job's segments, and the `.kickcut-parts` folder once it is empty.
+async fn remove_parts(dir: &Path) {
+    let _ = tokio::fs::remove_dir_all(dir).await;
+    if let Some(parent) = dir.parent() {
+        let _ = tokio::fs::remove_dir(parent).await;
+    }
 }
 
 /// Strip what Windows will not accept in a file name.
@@ -551,7 +568,7 @@ async fn assemble(app: &AppHandle, job: &Job, control: &Arc<Control>) -> Result<
         .1
         .ok_or("ffmpeg is not installed, so this clip cannot be assembled.")?;
 
-    let dir = parts_dir(app, &job.id)?;
+    let dir = parts_dir(app, job)?;
     let joined = mux::join_segments(&dir, job.start_index, job.end_index).await?;
     let output = mux::free_output_path(Path::new(&job.output_dir), &job.file_name);
 
@@ -594,7 +611,7 @@ async fn assemble(app: &AppHandle, job: &Job, control: &Arc<Control>) -> Result<
 
     // The segments have served their purpose; they are typically far larger
     // than the file they produced.
-    let _ = tokio::fs::remove_dir_all(&dir).await;
+    remove_parts(&dir).await;
     Ok(output.display().to_string())
 }
 
@@ -612,7 +629,7 @@ enum Outcome {
 
 /// Fetch every missing segment.
 async fn run_job(app: &AppHandle, job: &Job, control: &Arc<Control>) -> Result<Outcome, String> {
-    let dir = parts_dir(app, &job.id)?;
+    let dir = parts_dir(app, job)?;
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|e| format!("Could not create the working folder: {e}"))?;
@@ -733,7 +750,7 @@ async fn run_job(app: &AppHandle, job: &Job, control: &Arc<Control>) -> Result<O
     ticker.abort();
 
     if control.cancel.load(Ordering::Relaxed) {
-        let _ = tokio::fs::remove_dir_all(&dir).await;
+        remove_parts(&dir).await;
         return Ok(Outcome::Stopped);
     }
 
@@ -1008,17 +1025,20 @@ pub async fn cancel_job(app: AppHandle, id: String, delete_output: bool) -> Resu
             }
         }
     }
-    let output = state
+    let job = state
         .jobs
         .lock()
         .ok()
-        .and_then(|jobs| jobs.iter().find(|j| j.id == id).and_then(|j| j.output_path.clone()));
+        .and_then(|jobs| jobs.iter().find(|j| j.id == id).cloned());
+    let output = job.as_ref().and_then(|j| j.output_path.clone());
 
     if let Ok(mut jobs) = state.jobs.lock() {
         jobs.retain(|j| j.id != id);
     }
     let _ = tokio::fs::remove_file(jobs_dir(&app)?.join(format!("{id}.json"))).await;
-    let _ = tokio::fs::remove_dir_all(parts_dir(&app, &id)?).await;
+    if let Some(job) = &job {
+        remove_parts(&parts_dir(&app, job)?).await;
+    }
 
     if delete_output {
         if let Some(path) = output {
