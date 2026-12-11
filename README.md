@@ -141,6 +141,15 @@ This is a tool for keeping your own broadcasts, or content you have permission
 to keep. It downloads what Kick already serves to any viewer and does not
 circumvent any protection. What you do with the file is your responsibility.
 
+## License
+
+Copyright (C) 2026 unsatisfied0
+
+KickCut is free software under the [GNU General Public License v3.0](LICENSE).
+You may use, change and share it, but any copy or modified version you
+distribute must stay under the GPL, ship its source code and keep this
+copyright notice.
+
 ---
 
 made by unsatisfied0
