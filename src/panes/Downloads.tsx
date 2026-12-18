@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { CSSProperties } from "react";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { useLocale, useT } from "../i18n";
 import { useQueue } from "../lib/Queue";
@@ -75,7 +76,7 @@ export function Downloads() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2">
       {error ? <Note kind="error">{error}</Note> : null}
 
       {/*
@@ -106,10 +107,10 @@ export function Downloads() {
         ) : null}
       </div>
 
-      {history.map((job) => (
-        <div key={job.id} className="flex items-start gap-3">
+      {history.map((job, i) => (
+        <div key={job.id} className="stagger flex items-start gap-3" style={{ "--i": i } as CSSProperties}>
           {/* Level with the file name on the card, not with the card's edge. */}
-          <span className="mt-5 shrink-0">
+          <span className="mt-[1.15rem] shrink-0">
             <Checkbox
               checked={marked.includes(job.id)}
               onChange={(on) =>
@@ -136,7 +137,7 @@ export function Downloads() {
               }}
               onForget={(id) => forget([id])}
             />
-            <span className="px-1 font-mono text-mini text-muted">
+            <span className="font-mono text-mini text-faint">
               {t("downloads.completed", { when: when(job.createdAt) })}
             </span>
           </div>

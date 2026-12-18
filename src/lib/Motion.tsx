@@ -19,7 +19,7 @@ export function MotionProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    document.documentElement.classList.toggle("motionless", !motion);
+    document.documentElement.dataset.motion = motion ? "standard" : "reduced";
   }, [motion]);
 
   const value = useMemo(

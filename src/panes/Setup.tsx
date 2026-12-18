@@ -150,21 +150,22 @@ export function Setup() {
     <div className="flex flex-col gap-4">
       {notice ? <Note kind={notice.kind}>{notice.text}</Note> : null}
 
-      {vods.length > 1 ? (
-        <div className="grid items-start gap-4 xl:grid-cols-[13rem_minmax(0,1fr)]">
-          <Rail
-            vods={vods}
-            activeId={active?.uuid ?? null}
-            locale={locale}
-            state={(uuid) => (queued[uuid] ? "queued" : drafts[uuid] ? "ready" : "waiting")}
-            onFocus={focus}
-            onRemove={remove}
-          />
-          <div className="min-w-0">{panels}</div>
-        </div>
-      ) : (
-        panels
-      )}
+      {/*
+       * Always the same tree, even for one broadcast: a layout that changed
+       * shape between one and several remounted every panel when the
+       * selection shrank, throwing away the edits in the one that survived.
+       */}
+      <div className="grid items-start gap-4 xl:grid-cols-[13rem_minmax(0,1fr)]">
+        <Rail
+          vods={vods}
+          activeId={active?.uuid ?? null}
+          locale={locale}
+          state={(uuid) => (queued[uuid] ? "queued" : drafts[uuid] ? "ready" : "waiting")}
+          onFocus={focus}
+          onRemove={remove}
+        />
+        <div className="min-w-0">{panels}</div>
+      </div>
 
       {vods.length > 1 ? (
         <Card className="flex flex-wrap items-center justify-between gap-4 p-3">
@@ -236,7 +237,7 @@ function Rail({
                 >
                   {shortDate(v.startedAt, locale)}
                 </span>
-                <span className="font-mono text-mini text-muted/80">
+                <span className="font-mono text-mini text-faint">
                   {timecode(v.durationMs / 1000)}
                 </span>
               </button>

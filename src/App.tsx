@@ -7,14 +7,12 @@ import { useSelection } from "./lib/Selection";
 import { useTheme } from "./lib/Theme";
 import { UpdateNotice } from "./lib/Updater";
 import { Dropdown, Icon, Note } from "./lib/ui";
-import type { IconName } from "./lib/ui";
 import { Library } from "./panes/Library";
 import { Download } from "./panes/Download";
 import { Downloads } from "./panes/Downloads";
 import { Settings } from "./panes/Settings";
 import type { MessageKey } from "./i18n/en";
-import logoDark from "./assets/logo-dark.png";
-import logoLight from "./assets/logo-light.png";
+import mark from "./assets/mark.png";
 
 /*
  * Four screens, one useState. There is no router because there are no URLs
@@ -33,13 +31,13 @@ type TabId = "library" | "download" | "downloads" | "settings";
  * In the header the tabs cost nothing horizontally and no extra height either,
  * because the logo and the two controls were already on that row.
  */
-const TABS: { id: TabId; icon: IconName; label: MessageKey; title: MessageKey; width: string }[] = [
+const TABS: { id: TabId; label: MessageKey; title: MessageKey; width: string }[] = [
   // The wide panes are capped only so text never runs edge to edge on a very
   // wide monitor; below that they use whatever the window gives them.
-  { id: "library", icon: "clock", label: "nav.library", title: "pane.library.title", width: "112rem" },
-  { id: "download", icon: "scissors", label: "nav.download", title: "pane.setup.title", width: "112rem" },
-  { id: "downloads", icon: "download", label: "nav.downloads", title: "pane.downloads.title", width: "84rem" },
-  { id: "settings", icon: "settings", label: "nav.settings", title: "pane.settings.title", width: "84rem" },
+  { id: "library", label: "nav.library", title: "pane.library.title", width: "112rem" },
+  { id: "download", label: "nav.download", title: "pane.setup.title", width: "112rem" },
+  { id: "downloads", label: "nav.downloads", title: "pane.downloads.title", width: "84rem" },
+  { id: "settings", label: "nav.settings", title: "pane.settings.title", width: "84rem" },
 ];
 
 export function App() {
@@ -59,64 +57,51 @@ export function App() {
   return (
     <div className="flex h-full flex-col bg-ink">
       {/*
-        Two strips, each with one job.
+        One strip: the wordmark, the tabs, and the two preferences that belong
+        to the whole window. The tabs carry words only - four short nouns do not
+        need an icon each - and the active one is marked by a 2px accent rule
+        that sits on the strip's own bottom hairline.
 
-        The upper one is the app's identity and the two preferences that belong
-        to the whole window. Navigation was crammed in beside them and read as
-        clutter on a title bar; it has its own line now, which also lets the
-        tabs sit on the same left margin as the content they switch, so the eye
-        follows one edge down the screen instead of two.
+        Language lives here rather than in Settings. It is the one preference
+        someone may need on any screen - most often because the screen they are
+        looking at is in the wrong language.
       */}
-      <header className="flex h-11 shrink-0 items-center justify-between gap-4 border-b border-line/60 bg-surface px-6">
-        <Wordmark />
-        {/*
-          Language sits here rather than in Settings. It is the one preference
-          someone may need on any screen - most often because the screen they
-          are looking at is in the wrong language.
-        */}
-        <div className="flex items-center gap-1.5">
+      <header className="flex h-12 shrink-0 items-stretch gap-8 border-b border-line bg-ink px-6">
+        <div className="flex items-center">
+          <Wordmark />
+        </div>
+        <nav className="flex min-w-0 flex-1 items-stretch gap-1">
+          {TABS.map((x) => {
+            const on = x.id === tab;
+            return (
+              <button
+                key={x.id}
+                type="button"
+                onClick={() => setTab(x.id)}
+                aria-current={on ? "page" : undefined}
+                className={
+                  "relative flex shrink-0 items-center px-3 text-body transition-colors duration-90 " +
+                  (on ? "font-medium text-body" : "text-muted hover:text-body")
+                }
+              >
+                <span>{t(x.label)}</span>
+                <span
+                  className={
+                    "absolute inset-x-3 -bottom-px h-0.5 bg-kick transition-opacity duration-150 " +
+                    (on ? "opacity-100" : "opacity-0")
+                  }
+                />
+              </button>
+            );
+          })}
+        </nav>
+        <div className="flex items-center gap-1">
+          {/* In the header, not pinned over the window: a fixed corner mark sat on top of the timeline and the settings rows. */}
+          <span className="mr-3 font-mono text-mini text-faint select-none">{t("app.madeBy")}</span>
           <LanguagePicker />
           <ThemeSwitch />
         </div>
       </header>
-
-      <nav className="flex h-10 shrink-0 items-stretch gap-1 border-b border-line bg-surface px-6">
-        {TABS.map((x) => {
-          const on = x.id === tab;
-          return (
-            <button
-              key={x.id}
-              type="button"
-              onClick={() => setTab(x.id)}
-              aria-current={on ? "page" : undefined}
-              className={
-                "group relative flex shrink-0 items-center gap-2 px-3 text-body transition-colors " +
-                (on ? "font-medium text-body" : "text-muted hover:text-body")
-              }
-            >
-              <Icon
-                name={x.icon}
-                className={
-                  "size-4 shrink-0 transition-colors " +
-                  (on ? "text-kick-text" : "text-current group-hover:text-body")
-                }
-              />
-              <span>{t(x.label)}</span>
-              {/*
-                Sitting on the strip's own bottom border rather than floating
-                above it, so the active tab reads as joined to the screen below
-                instead of underlined.
-              */}
-              <span
-                className={
-                  "absolute inset-x-0 -bottom-px h-0.5 bg-kick transition-opacity duration-200 " +
-                  (on ? "opacity-100" : "opacity-0")
-                }
-              />
-            </button>
-          );
-        })}
-      </nav>
 
       <main className="min-w-0 flex-1 overflow-y-auto">
         {/*
@@ -128,12 +113,13 @@ export function App() {
         {TABS.map((pane) => (
           <div
             key={pane.id}
-            className="mx-auto flex flex-col gap-4 px-6 pt-4 pb-6"
+            className={
+              "mx-auto flex flex-col gap-8 px-8 pt-8 pb-12" +
+              (pane.id === tab ? " pane-in" : "")
+            }
             style={pane.id === tab ? { maxWidth: pane.width } : { display: "none" }}
           >
-            <h1 className="font-display text-page font-semibold tracking-tight text-body">
-              {t(pane.title)}
-            </h1>
+            <h1 className="page-title">{t(pane.title)}</h1>
             <ErrorBoundary
               fallback={(message) => (
                 <Note kind="error">
@@ -151,15 +137,6 @@ export function App() {
         ))}
       </main>
 
-      {/*
-        Pinned to the window rather than placed in a pane, so it is a mark on
-        the app and not a line that scrolls away with whatever screen you are on.
-        Click-through, because nothing about it is interactive.
-      */}
-      <span className="pointer-events-none fixed bottom-2.5 left-4 z-30 font-mono text-mini text-body/45 select-none">
-        {t("app.madeBy")}
-      </span>
-
       {/* The queue follows you everywhere except the screen that already has it. */}
       <FloatingDownload enabled={tab !== "download"} />
       <UpdateNotice />
@@ -167,30 +144,18 @@ export function App() {
   );
 }
 
-/*
- * The mark is drawn in near-black ink, so it needs a variant per theme rather
- * than a filter: the light one is the artwork as drawn, the dark one has its
- * ink remapped to the body colour.
- */
+/* The app icon sits on its own green tile, so one file serves both themes; the name is live text. */
 function Wordmark() {
   const t = useT();
-  const { theme } = useTheme();
   return (
-    <img
-      src={theme === "light" ? logoLight : logoDark}
-      alt={t("app.name")}
-      className="h-5 w-auto shrink-0 select-none"
-      draggable={false}
-    />
+    <span className="flex shrink-0 select-none items-center gap-2">
+      <img src={mark} alt="" className="size-6" draggable={false} />
+      <span className="text-body font-semibold tracking-tight">{t("app.name")}</span>
+    </span>
   );
 }
 
-/*
- * A physical switch rather than a button that swaps its icon. The knob carries
- * the theme that is currently on and slides to the side that theme lives on, so
- * the control shows its state at rest instead of only announcing what a click
- * would do.
- */
+/* One 32px icon that shows the theme currently on; a click switches to the other. */
 function ThemeSwitch() {
   const t = useT();
   const { theme, setTheme } = useTheme();
@@ -205,24 +170,9 @@ function ThemeSwitch() {
       onClick={() => setTheme(next)}
       title={t(`theme.${next}`)}
       aria-label={t(`theme.${next}`)}
-      className="relative h-6 w-11 shrink-0 rounded-full border border-line bg-ink transition-colors hover:border-muted/40"
+      className="grid size-8 shrink-0 place-items-center rounded-md text-muted transition-[color,background-color,transform] duration-90 hover:bg-raised hover:text-body active:scale-[0.97]"
     >
-      <span
-        className="absolute top-0.5 grid size-4.5 place-items-center rounded-full bg-raised text-body shadow transition-[left] duration-200 ease-out"
-        style={{ left: dark ? "1.4rem" : "0.15rem" }}
-      >
-        <Icon
-          name="sun"
-          className={
-            "absolute size-3 transition-opacity duration-200 " +
-            (dark ? "opacity-0" : "text-amber-text opacity-100")
-          }
-        />
-        <Icon
-          name="moon"
-          className={"absolute size-3 transition-opacity duration-200 " + (dark ? "opacity-100" : "opacity-0")}
-        />
-      </span>
+      <Icon name={dark ? "moon" : "sun"} className="size-4" />
     </button>
   );
 }
@@ -236,7 +186,7 @@ function LanguagePicker() {
       options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l] }))}
       onChange={(next) => setLocale(next as Locale)}
       ariaLabel={t("settings.language")}
-      className="h-7 w-[6.5rem] border-transparent bg-transparent text-small hover:border-line"
+      className="h-8 w-[6.5rem] border-transparent bg-transparent text-small hover:border-line"
     />
   );
 }

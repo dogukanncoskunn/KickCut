@@ -7,6 +7,7 @@ import { MiniWindow } from "./lib/MiniWindow";
 import { LocaleProvider } from "./i18n";
 import { MotionProvider } from "./lib/Motion";
 import { ThemeProvider } from "./lib/Theme";
+import { AccentProvider } from "./lib/Accent";
 import { FfmpegProvider } from "./lib/Ffmpeg";
 import { QueueProvider } from "./lib/Queue";
 import { UndoProvider } from "./lib/Undo";
@@ -40,7 +41,7 @@ const mini = (() => {
 createRoot(document.getElementById("root")!).render(
   mini ? (
     <StrictMode>
-      <ThemeProvider>
+      <ThemeProvider><AccentProvider>
         <LocaleProvider>
           <MotionProvider>
             <QueueProvider load={false}>
@@ -60,11 +61,11 @@ createRoot(document.getElementById("root")!).render(
             </QueueProvider>
           </MotionProvider>
         </LocaleProvider>
-      </ThemeProvider>
+      </AccentProvider></ThemeProvider>
     </StrictMode>
   ) : (
   <StrictMode>
-    <ThemeProvider>
+    <ThemeProvider><AccentProvider>
       <LocaleProvider>
         <MotionProvider>
         <FfmpegProvider>
@@ -82,7 +83,7 @@ createRoot(document.getElementById("root")!).render(
         </FfmpegProvider>
         </MotionProvider>
       </LocaleProvider>
-    </ThemeProvider>
+    </AccentProvider></ThemeProvider>
   </StrictMode>
   ),
 );

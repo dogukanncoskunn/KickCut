@@ -2,61 +2,35 @@ import type { ReactNode } from "react";
 import { useT } from "../i18n";
 import { useFfmpeg } from "../lib/Ffmpeg";
 import { bytes } from "../lib/format";
+import { ACCENTS, ACCENT_SWATCH, useAccent } from "../lib/Accent";
 import { useMotion } from "../lib/Motion";
+import { useTheme } from "../lib/Theme";
 import { AutoResumeControl } from "../lib/AutoResume";
 import { SpeedControl } from "../lib/SpeedControl";
 import { useUpdater } from "../lib/Updater";
-import { Badge, Button, Card, Icon, Note, ProgressBar, Spinner, Toggle } from "../lib/ui";
+import { Badge, Button, Icon, Note, ProgressBar, SettingRow, Spinner } from "../lib/ui";
 
 /*
- * Settings as a row of cards rather than a column of sections.
- *
- * Stacked, each setting was a heading, a hint and a lone control marooned in
- * the middle of a wide empty screen - a tall list of small things. Each one is
- * now a card that carries its own title, and they sit on one uniform grid: same
- * width, and the same height because grid rows stretch. Nothing is allowed to
- * be a different shape from its neighbours.
- *
- * The column count steps 1 -> 2 -> 4 and deliberately skips 3. Letting the
- * grid fit as many as would go stranded the fourth card alone on a second row,
- * which is the one arrangement of four things that reads as a mistake. Four
- * across or two by two are both square; three and a spare is not.
- *
- * Updating is not a fifth card for the same reason: five on that grid strands
- * one. It is also not the same kind of thing - the four are preferences you
- * set and leave, this is an action you take - so it gets a strip of its own
- * across the foot, which reads as deliberate rather than as a leftover.
+ * One column of rows: the setting's name and explanation on the left, its
+ * control on the right, a hairline between. Appearance comes first because it
+ * is the one people open this screen for.
  */
 export function Settings() {
   const t = useT();
-  const { motion, setMotion } = useMotion();
 
   return (
-    <div className="flex flex-col gap-5">
-    <div className="grid items-stretch gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-4">
-      <SettingCard title={t("ffmpeg.title")} hint={t("ffmpeg.hint")}>
+    <div className="flex max-w-[60rem] flex-col">
+      <AppearanceRows />
+      <SettingRow label={t("ffmpeg.title")} hint={t("ffmpeg.hint")}>
         <FfmpegSetting />
-      </SettingCard>
-
-      <SettingCard title={t("speed.label")} hint={t("speed.hint")}>
+      </SettingRow>
+      <SettingRow label={t("speed.label")} hint={t("speed.hint")}>
         <SpeedControl />
-      </SettingCard>
-
-      <SettingCard title={t("queue.autoResume")} hint={t("queue.autoResume.hint")}>
+      </SettingRow>
+      <SettingRow label={t("queue.autoResume")} hint={t("queue.autoResume.hint")}>
         <AutoResumeControl />
-      </SettingCard>
-
-      <SettingCard title={t("settings.motion")} hint={t("settings.motion.hint")}>
-        <div className="flex items-center gap-2.5">
-          <Toggle checked={motion} onChange={setMotion} label={t("settings.motion")} />
-          <span className="text-body">
-            {motion ? t("settings.motion.on") : t("settings.motion.off")}
-          </span>
-        </div>
-      </SettingCard>
-    </div>
-
-    <UpdateSetting />
+      </SettingRow>
+      <UpdateSetting />
     </div>
   );
 }
@@ -88,29 +62,24 @@ function UpdateSetting() {
   const busy = stage.kind === "checking" || stage.kind === "installing" || stage.kind === "restarting";
 
   return (
-    <Card className="flex flex-col gap-3 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <Icon name="download" className="size-4 shrink-0 text-muted" />
-          <div className="flex min-w-0 flex-col">
-            <span className="text-body font-medium text-body">
-              {t("settings.update")}
-              {version ? <span className="ml-2 font-mono text-small text-muted">{version}</span> : null}
-            </span>
-            <span
-              className={
-                "truncate text-small " +
-                (stage.kind === "failed"
-                  ? "text-rose-text"
-                  : stage.kind === "available"
-                    ? "text-kick-text"
-                    : "text-muted")
-              }
-            >
-              {status || t("settings.update.hint")}
-            </span>
-          </div>
-        </div>
+    <SettingRow
+      label={t("settings.update") + (version ? " " + version : "")}
+      hint={status ? undefined : t("settings.update.hint")}
+    >
+      <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-4">
+        <span
+          className={
+            "min-w-0 truncate text-body " +
+            (stage.kind === "failed"
+              ? "text-rose-text"
+              : stage.kind === "available"
+                ? "text-kick-text"
+                : "text-muted")
+          }
+        >
+          {status}
+        </span>
 
         {stage.kind === "available" ? (
           <Button kind="primary" icon="download" onClick={install}>
@@ -133,28 +102,85 @@ function UpdateSetting() {
           ) : null}
         </div>
       ) : null}
-    </Card>
+      </div>
+    </SettingRow>
   );
 }
 
-function SettingCard({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint: string;
-  children: ReactNode;
-}) {
+function AppearanceRows() {
+  const t = useT();
+  const { preference, setTheme } = useTheme();
+  const { accent, setAccent } = useAccent();
+  const { motion, setMotion } = useMotion();
+
   return (
-    <Card className="flex h-full flex-col gap-4 p-5">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-display text-mid font-semibold text-body">{title}</h2>
-        <p className="text-small text-muted">{hint}</p>
+    <>
+      <SettingRow label={t("appearance.accent")}>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("appearance.accent")}>
+          {ACCENTS.map((id) => {
+            const on = accent === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setAccent(id)}
+                className={
+                  "flex h-8 items-center gap-2 rounded-md border px-2.5 text-body transition-[color,background-color,border-color,transform] duration-90 active:scale-[0.97] " +
+                  (on ? "border-kick bg-raised text-body" : "border-line text-muted hover:border-faint hover:text-body")
+                }
+              >
+                <span
+                  className="grid size-4 place-items-center rounded-full"
+                  style={{ background: ACCENT_SWATCH[id] }}
+                >
+                  {on ? <Icon name="check" className="size-3 text-[#0c110f]" /> : null}
+                </span>
+                {t(`appearance.accent.${id}`)}
+              </button>
+            );
+          })}
+        </div>
+      </SettingRow>
+
+        <ChoiceRow label={t("appearance.base")}>
+          {(["dark", "light", "system"] as const).map((id) => (
+            <Button
+              key={id}
+              kind={preference === id ? "primary" : "quiet"}
+              size="small"
+              aria-pressed={preference === id}
+              onClick={() => setTheme(id)}
+            >
+              {t(`appearance.base.${id}`)}
+            </Button>
+          ))}
+        </ChoiceRow>
+        <ChoiceRow label={t("appearance.motion")}>
+          {([false, true] as const).map((reduced) => (
+            <Button
+              key={String(reduced)}
+              kind={motion === !reduced ? "primary" : "quiet"}
+              size="small"
+              aria-pressed={motion === !reduced}
+              onClick={() => setMotion(!reduced)}
+            >
+              {t(reduced ? "appearance.motion.reduced" : "appearance.motion.standard")}
+            </Button>
+          ))}
+        </ChoiceRow>
+    </>
+  );
+}
+
+function ChoiceRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <SettingRow label={label}>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
+        {children}
       </div>
-      {/* Pushed to the bottom so every card's control sits on the same line. */}
-      <div className="mt-auto">{children}</div>
-    </Card>
+    </SettingRow>
   );
 }
 
@@ -195,7 +221,7 @@ function FfmpegSetting() {
   const size = bytes(status.downloadBytes);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col items-start gap-3">
       <Badge kind={missing ? "warn" : "ok"}>{t(`ffmpeg.${status.source}`)}</Badge>
 
       {status.version ? (
@@ -210,12 +236,12 @@ function FfmpegSetting() {
         kind={missing ? "primary" : "quiet"}
         icon="download"
         onClick={() => void install()}
-        className="w-full"
       >
         {missing ? t("ffmpeg.install", { size }) : t("ffmpeg.reinstall", { size })}
       </Button>
 
       {error ? <Note kind="error">{error}</Note> : null}
+
     </div>
   );
 }

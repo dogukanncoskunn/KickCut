@@ -125,7 +125,7 @@ export function FloatingDownload({ enabled = true }: { enabled?: boolean }) {
       className="fixed z-40 w-[22rem] max-w-[calc(100vw-1.5rem)]"
       style={at ? { left: at.x, top: at.y } : { left: "1rem", bottom: "2.25rem" }}
     >
-      <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-2xl shadow-black/50">
+      <div className="slide-up overflow-hidden rounded-md border border-line bg-surface shadow-lg shadow-black/30">
         <div
           onPointerDown={(e) => {
             const box = panel.current?.getBoundingClientRect();

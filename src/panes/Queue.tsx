@@ -18,7 +18,7 @@ export function Queue() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col">
       {error ? <Note kind="error">{error}</Note> : null}
       {active.map((job) => (
         <JobCard

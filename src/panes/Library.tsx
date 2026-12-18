@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import type { CSSProperties, FormEvent } from "react";
 import { useLocale, useT } from "../i18n";
 import type { Vod } from "../lib/api";
 import { channelVods, resolveVod } from "../lib/kickApi";
@@ -9,11 +9,9 @@ import { useSelection } from "../lib/Selection";
 import {
   Badge,
   Button,
-  Card,
   Checkbox,
   Columns,
   EmptyState,
-  Icon,
   Input,
   Note,
   Skeleton,
@@ -171,17 +169,14 @@ export function Library() {
   }
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-8">
       {/*
         Both entry points get the identical three-row shape - label, control
         row, hint - so their baselines line up whatever the copy length or the
         interface scale. Anything that gives one form a row the other lacks
         pulls the two out of alignment.
       */}
-      <div
-        className="grid items-start gap-x-6 gap-y-5"
-        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(21rem, 1fr))" }}
-      >
+      <div className="grid grid-cols-12 items-start gap-x-8 gap-y-6">
         <SearchRow
           label={t("library.channel.label")}
           hint={t("library.channel.hint")}
@@ -190,9 +185,11 @@ export function Library() {
           placeholder={t("library.channel.placeholder")}
           onSubmit={listChannel}
           submitLabel={busy === "channel" ? t("common.loading") : t("library.channel.submit")}
-          submitKind="primary"
+          submitKind={results || choosing ? "quiet" : "primary"}
           submitIcon="search"
           busy={busy !== null}
+          loading={busy === "channel"}
+          span="col-span-7"
           autoFocus
         />
         <SearchRow
@@ -206,6 +203,8 @@ export function Library() {
           submitKind="quiet"
           submitIcon="download"
           busy={busy !== null}
+          loading={busy === "link"}
+          span="col-span-5"
         />
       </div>
 
@@ -214,13 +213,11 @@ export function Library() {
       {busy === "channel" ? (
         <Columns>
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Card key={i} className="overflow-hidden">
-              <Skeleton className="aspect-video w-full rounded-none" />
-              <div className="flex flex-col gap-2 p-3.5">
-                <Skeleton className="h-4 w-4/5" />
-                <Skeleton className="h-3 w-2/5" />
-              </div>
-            </Card>
+            <div key={i} className="flex flex-col gap-3">
+              <Skeleton className="aspect-video w-full" />
+              <Skeleton className="h-4 w-4/5" />
+              <Skeleton className="h-3 w-2/5" />
+            </div>
           ))}
         </Columns>
       ) : null}
@@ -228,15 +225,16 @@ export function Library() {
       {!busy && !results ? <EmptyState icon="search">{t("empty.library")}</EmptyState> : null}
 
       {!busy && results ? (
-        <div className="flex flex-col gap-3">
-          <p className="text-small text-muted">
+        <div className="flex flex-col gap-4">
+          <p className="label">
             {t("library.results", { count: results.vods.length, channel: results.channel })}
             {results.vods.length > 1 ? ` · ${t("library.pick.hint")}` : ""}
           </p>
           <Columns>
-            {results.vods.map((v) => (
+            {results.vods.map((v, i) => (
               <VodCard
                 key={v.uuid}
+                index={i}
                 vod={v}
                 locale={locale}
                 active={committed.some((c) => c.uuid === v.uuid)}
@@ -261,12 +259,12 @@ export function Library() {
         the list has been scrolled to.
       */}
       {choosing ? (
-        <div className="appear sticky bottom-3 z-20 mx-auto flex w-fit items-center gap-5 rounded-full border border-kick/40 bg-surface px-5 py-2 shadow-2xl shadow-black/50">
+        <div className="appear sticky bottom-3 z-20 mx-auto flex w-fit items-center gap-6 rounded-md border border-line bg-raised py-2 pr-2 pl-4 shadow-lg shadow-black/30">
           <span className="text-body font-medium text-body">
             {t("library.picked", { count: picked.length })}
           </span>
           <div className="flex items-center gap-2">
-            <Button kind="quiet" size="small" onClick={() => setPicked([])}>
+            <Button kind="ghost" size="small" onClick={() => setPicked([])}>
               {t("library.picked.clear")}
             </Button>
             <Button kind="primary" size="small" icon="scissors" onClick={takePicked}>
@@ -289,6 +287,7 @@ export function Library() {
  */
 function VodCard({
   vod,
+  index,
   locale,
   active,
   choosing,
@@ -301,6 +300,7 @@ function VodCard({
   viewsLabel,
 }: {
   vod: Vod;
+  index: number;
   locale: string;
   active: boolean;
   choosing: boolean;
@@ -318,19 +318,15 @@ function VodCard({
         if (e.ctrlKey || e.metaKey || choosing) onToggle();
       }}
       className={choosing ? "cursor-pointer select-none" : undefined}
+      style={{ "--i": index } as CSSProperties}
     >
-      <Card
-        kind={active || checked ? "primary" : "normal"}
-        className={
-          "appear flex flex-col overflow-hidden transition-colors " +
-          (checked
-            ? "border-kick ring-1 ring-kick/40"
-            : active
-              ? "border-kick/50"
-              : "hover:border-muted/30")
-        }
-      >
-        <div className="relative aspect-video bg-ink">
+      <div className="stagger group flex flex-col gap-3">
+        <div
+          className={
+            "relative aspect-video overflow-hidden rounded-md bg-raised outline-offset-0 transition-[outline-color] duration-90 " +
+            (checked ? "outline-2 outline-kick" : active ? "outline-1 outline-kick/60" : "outline-1 outline-line group-hover:outline-faint")
+          }
+        >
           {vod.thumbnail ? (
             <img
               src={vod.thumbnail}
@@ -344,43 +340,35 @@ function VodCard({
               }}
             />
           ) : null}
-          <span className="absolute right-2 bottom-2 rounded bg-ink/85 px-1.5 py-0.5 font-mono text-mini text-body">
+          <span className="absolute right-2 bottom-2 rounded-sm bg-ink/85 px-1.5 py-px font-mono text-mini text-body">
             {timecode(vod.durationMs / 1000)}
           </span>
           {choosing ? (
-            <span className="absolute top-2 left-2 rounded bg-ink/85 p-1">
+            <span className="absolute top-2 left-2 rounded-sm bg-ink/85 p-1">
               <Checkbox checked={checked} onChange={onToggle} label={pickLabel} />
             </span>
           ) : null}
         </div>
 
-        <div className="flex flex-1 flex-col gap-2.5 p-3.5">
+        <div className="flex flex-1 flex-col gap-1">
           <h3 className="line-clamp-2 text-body font-medium text-body" title={vod.title}>
             {vod.title}
           </h3>
-          <div className="flex items-center gap-2 font-mono text-mini text-muted">
-            <Icon name="clock" className="size-3.5" />
+          <div className="flex items-center gap-2 font-mono text-mini text-faint">
             <span>{shortDate(vod.startedAt, locale)}</span>
             <span aria-hidden="true">·</span>
             <span>{viewsLabel}</span>
           </div>
-          <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-            {active ? <Badge kind="ok">{selectedLabel}</Badge> : <span />}
-            {choosing ? (
-              <span className="h-7" />
-            ) : (
-              <Button
-                kind={active ? "quiet" : "primary"}
-                size="small"
-                icon="scissors"
-                onClick={onSelect}
-              >
-                {selectLabel}
-              </Button>
-            )}
-          </div>
         </div>
-      </Card>
+        <div className="-mt-1 flex h-8 items-center justify-between gap-2">
+          {active ? <Badge kind="ok">{selectedLabel}</Badge> : <span />}
+          {choosing ? null : (
+            <Button kind={active ? "ghost" : "quiet"} size="small" onClick={onSelect}>
+              {selectLabel}
+            </Button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -401,6 +389,8 @@ function SearchRow({
   submitKind,
   submitIcon,
   busy,
+  loading,
+  span,
   autoFocus,
 }: {
   label: string;
@@ -413,12 +403,14 @@ function SearchRow({
   submitKind: "primary" | "quiet";
   submitIcon: IconName;
   busy: boolean;
+  loading?: boolean;
+  span: string;
   autoFocus?: boolean;
 }) {
   const id = "field-" + label.replace(/W+/g, "-").toLowerCase();
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-small font-medium text-muted">
+    <form onSubmit={onSubmit} className={span + " flex flex-col gap-2"}>
+      <label htmlFor={id} className="label">
         {label}
       </label>
       <div className="flex gap-2">
@@ -431,11 +423,11 @@ function SearchRow({
           autoFocus={autoFocus}
           className="min-w-0 flex-1"
         />
-        <Button type="submit" kind={submitKind} icon={submitIcon} disabled={!value.trim() || busy}>
+        <Button type="submit" kind={submitKind} icon={submitIcon} loading={loading} disabled={!value.trim() || busy}>
           {submitLabel}
         </Button>
       </div>
-      <span className="text-small text-muted/80">{hint}</span>
+      <span className="text-small text-faint">{hint}</span>
     </form>
   );
 }

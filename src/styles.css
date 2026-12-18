@@ -1,21 +1,25 @@
 @import "tailwindcss";
 
 /*
- * Palette, carried over from Kick Panel so the two tools read as one family.
+ * Palette. Three planes (ink, surface, raised) separated by a 1px line rather
+ * than by shadows, and three text levels: body (primary), muted (secondary) and
+ * faint (labels, placeholders, disabled). Roughly 60% ink, 30% surface and
+ * text, 10% accent.
  *
- * The green is not a general-purpose accent. It is allowed exactly three
- * meanings here: THIS IS THE PRIMARY ACTION · THIS JOB IS RUNNING · THIS
- * SUCCEEDED. The other two accents are semantic too:
+ * The accent (kick, the user's choice in Settings > Appearance) is allowed a
+ * few meanings only: the primary action, the active tab, a selection or the
+ * playhead, and the focus ring. Amber and rose are states:
  *   amber = this costs you real time (a re-encode, a long download)
  *   rose  = this destroys work (cancel a job, delete a partial download)
  */
 @theme {
-  --color-ink: #0c110f;
-  --color-surface: #141a17;
-  --color-raised: #1b231e;
-  --color-line: #232c27;
-  --color-muted: #7e8c84;
-  --color-body: #dfe6e1;
+  --color-ink: #0e0f0f;
+  --color-surface: #151716;
+  --color-raised: #1c1f1e;
+  --color-line: #262a28;
+  --color-body: #e7e9e8;
+  --color-muted: #a1a7a4;
+  --color-faint: #6e7471;
   --color-kick: #53fc18;
   --color-amber: #e8a33d;
   --color-rose: #f2555a;
@@ -31,31 +35,54 @@
   --color-kick-text: #53fc18;
   --color-amber-text: #e8a33d;
   --color-rose-text: #f2555a;
-  --color-onkick: #0c110f;
+  --color-onkick: #0e0f0f;
 
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Geist", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   /*
    * Everything the machine owns is mono: timecodes, durations, byte counts,
-   * segment indices, resolutions, file paths. Everything a person wrote —
-   * stream titles, channel names, labels — stays proportional. This app is
-   * mostly numbers, so the split does a lot of the reading work.
+   * segment indices, resolutions, file paths. Everything a person wrote -
+   * stream titles, channel names, labels - stays proportional.
    */
-  --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  --font-mono: "Geist Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
 
   /*
    * Type scale: seven steps in rem, nothing outside them. The divisor is 14
    * because that is the root size at full scale, so these are the pixel values
    * they stand in for: 11, 12, 13, 15, 18, 24, 32.
    */
-  --text-mini: 0.7857rem;   /* 11px - badges, table headers */
-  --text-small: 0.8571rem;  /* 12px - meta, timestamps, hints */
-  --text-body: 0.9286rem;   /* 13px - body copy, inputs, buttons */
-  --text-mid: 1.0714rem;    /* 15px - section headings */
-  --text-title: 1.2857rem;  /* 18px - card titles */
-  --text-page: 1.7143rem;   /* 24px - pane titles */
-  --text-figure: 2.2857rem; /* 32px - progress percentages */
+  --text-mini: 0.7857rem;   /* 11/16 - labels, badges */
+  --text-mini--line-height: 1.4545;
+  --text-small: 0.8571rem;  /* 12/18 - meta, timestamps, hints */
+  --text-small--line-height: 1.5;
+  --text-body: 0.9286rem;   /* 13/20 - body copy, inputs, buttons */
+  --text-body--line-height: 1.5385;
+  --text-mid: 1.0714rem;    /* 15/22 - section headings */
+  --text-mid--line-height: 1.4667;
+  --text-title: 1.2857rem;  /* 18/24 - titles */
+  --text-title--line-height: 1.3333;
+  --text-page: 1.7143rem;   /* 24/30 - pane titles */
+  --text-page--line-height: 1.25;
+  --text-figure: 2.2857rem; /* 32 - progress percentages, mono */
+  --text-figure--line-height: 1.125;
 
+  /*
+   * Motion. One signature curve (standard) carries most movement; enter
+   * decelerates into place, exit accelerates away, pop is reserved for the
+   * success moment. Exits run at roughly 70% of the matching entrance.
+   */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --ease-pop: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --dur-quick: 120ms;
+  --dur-std: 180ms;
+  --dur-panel: 200ms;
+  --dur-slow: 450ms;
+
+  /* Tailwind's transition-* utilities pick these up: hover answers in under 100ms. */
+  --default-transition-duration: 90ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
 /*
@@ -67,17 +94,78 @@
  * text twin of each, which has to be dark enough to read on white.
  */
 :root[data-theme="light"] {
-  --color-ink: #f2f5f2;
+  --color-ink: #f6f7f6;
   --color-surface: #ffffff;
-  --color-raised: #eaefea;
-  --color-line: #d5ddd6;
-  --color-muted: #55645b;
-  --color-body: #131a15;
+  --color-raised: #eef0ef;
+  --color-line: #e1e4e2;
+  --color-body: #131615;
+  --color-muted: #4b524e;
+  --color-faint: #7a817d;
 
-  --color-kick-text: #1d8a09;
+  --color-kick-text: #17730a;
   --color-amber-text: #8c5a06;
   --color-rose-text: #c01f24;
 }
+
+/*
+ * Accent presets (Settings > Appearance). Each overrides the three accent
+ * tokens the rest of the app already reads: the fill, its text twin, and the
+ * ink on top of the fill. Dark themes use a bright fill with dark ink; light
+ * themes use a deeper fill with white ink. Every pair clears WCAG AA (4.5:1):
+ * fill against its ink, and the text twin against surface, ink and raised.
+ * Kick green is the default and needs no block.
+ */
+:root[data-accent="purple"] {
+  --color-kick: #a78bfa;
+  --color-kick-text: #a78bfa;
+  --color-onkick: #0e0f0f;
+}
+:root[data-theme="light"][data-accent="purple"] {
+  --color-kick: #7c3aed;
+  --color-kick-text: #6d28d9;
+  --color-onkick: #ffffff;
+}
+:root[data-accent="blue"] {
+  --color-kick: #60a5fa;
+  --color-kick-text: #60a5fa;
+  --color-onkick: #0e0f0f;
+}
+:root[data-theme="light"][data-accent="blue"] {
+  --color-kick: #2563eb;
+  --color-kick-text: #1d4ed8;
+  --color-onkick: #ffffff;
+}
+:root[data-accent="orange"] {
+  --color-kick: #fb923c;
+  --color-kick-text: #fb923c;
+  --color-onkick: #0e0f0f;
+}
+:root[data-theme="light"][data-accent="orange"] {
+  --color-kick: #c2410c;
+  --color-kick-text: #b13a0b;
+  --color-onkick: #ffffff;
+}
+:root[data-accent="teal"] {
+  --color-kick: #2dd4bf;
+  --color-kick-text: #2dd4bf;
+  --color-onkick: #0e0f0f;
+}
+:root[data-theme="light"][data-accent="teal"] {
+  --color-kick: #0f766e;
+  --color-kick-text: #0f766e;
+  --color-onkick: #ffffff;
+}
+:root[data-accent="pink"] {
+  --color-kick: #f472b6;
+  --color-kick-text: #f472b6;
+  --color-onkick: #0e0f0f;
+}
+:root[data-theme="light"][data-accent="pink"] {
+  --color-kick: #be185d;
+  --color-kick-text: #be185d;
+  --color-onkick: #ffffff;
+}
+
 
 html,
 body,
@@ -124,25 +212,45 @@ body {
   letter-spacing: -0.01em;
 }
 
+/* The small uppercase caption that names a group: 11/16, medium, tracked, faint. */
+.label {
+  font-size: var(--text-mini);
+  line-height: 1.4545;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-faint);
+}
+
+/* Pane title: 24/30, tight. */
+.page-title {
+  font-family: var(--font-display);
+  font-size: var(--text-page);
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--color-body);
+}
+
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
-/* Focus is a keyboard position, not a success state - so it is neutral, not green. */
+/* The focus ring is one of the few places the accent appears. */
 *:focus-visible {
-  outline: 2px solid var(--color-body);
+  outline: 2px solid var(--color-kick);
   outline-offset: 2px;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2b342e transparent;
+  scrollbar-color: #2e3331 transparent;
 }
 
 :root[data-theme="light"] * {
-  scrollbar-color: #c2ccc4 transparent;
+  scrollbar-color: #c9cecb transparent;
 }
 
 /*
@@ -161,13 +269,11 @@ body {
 
 .dot-running {
   animation: pulse-soft 3.2s ease-in-out infinite;
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-kick) 18%, transparent);
 }
 
 /*
- * Entrances. 140ms / 4px - long enough to follow, short enough that it never
- * stands between the user and a click. Only opacity and transform, so the
- * compositor handles every frame.
+ * Entrances. Only opacity and transform, so the compositor handles every
+ * frame.
  */
 @keyframes appear {
   from {
@@ -175,9 +281,102 @@ body {
     transform: translateY(-4px);
   }
 }
+@keyframes pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes slide-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes note-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes note-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
 
 .appear {
-  animation: appear 140ms ease-out;
+  animation: appear var(--dur-std) var(--ease-enter);
+}
+.pane-in {
+  animation: pane-in var(--dur-panel) var(--ease-enter);
+}
+.menu-in {
+  animation: pop-in 150ms var(--ease-enter);
+  transform-origin: top;
+}
+.dialog-in {
+  animation: pop-in var(--dur-panel) var(--ease-enter);
+}
+.backdrop-in {
+  animation: fade-in var(--dur-panel) var(--ease-standard);
+}
+.slide-up {
+  animation: slide-up var(--dur-panel) var(--ease-enter);
+}
+.slide-left {
+  animation: slide-left var(--dur-panel) var(--ease-enter);
+}
+.note-ok {
+  animation: note-pop var(--dur-panel) var(--ease-pop);
+}
+.note-error {
+  animation:
+    appear var(--dur-std) var(--ease-enter),
+    note-shake 350ms var(--ease-standard) var(--dur-std);
+}
+
+/*
+ * Micro-cascade for lists and grids: 30ms per item, capped at 400ms in total.
+ * It is an entrance animation, so it plays when an item mounts and never on a
+ * re-render. Set --i on the item.
+ */
+.stagger {
+  animation: appear var(--dur-std) var(--ease-enter) backwards;
+  animation-delay: min(calc(var(--i, 0) * 30ms), 400ms);
 }
 
 /* An indeterminate bar for the stages that cannot report a percentage. */
@@ -203,17 +402,33 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
 
-/* Same reach, but switched off from inside the app and persisted (Motion.tsx). */
-.motionless,
-.motionless *,
-.motionless *::before,
-.motionless *::after {
+/* Same reach, but switched off from inside the app and persisted (Motion.tsx sets data-motion). */
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
   animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+
+/* Geist and Geist Mono, SIL OFL 1.1 (see assets/fonts/OFL.txt): one variable file per family. */
+@font-face {
+  font-family: "Geist";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./assets/fonts/Geist-Variable.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./assets/fonts/GeistMono-Variable.woff2") format("woff2");
+}
+

@@ -151,7 +151,7 @@ function Toast({ pending, onUndo }: { pending: Pending; onUndo: () => void }) {
   }, []);
 
   return (
-    <div className="appear pointer-events-auto flex items-center gap-4 rounded-lg border border-line bg-raised px-4 py-2.5 shadow-2xl shadow-black/50">
+    <div className="slide-up pointer-events-auto flex items-center gap-4 rounded-md border border-line bg-raised px-4 py-2.5 shadow-lg shadow-black/30">
       <span className="text-body text-body">{pending.label}</span>
       <span className="font-mono text-small text-muted tabular-nums">{left}</span>
       <Button kind="quiet" size="small" icon="refresh" onClick={onUndo}>

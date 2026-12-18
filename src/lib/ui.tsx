@@ -39,6 +39,10 @@ const ICONS = {
   detach: "M9.5 2.5h4v4M13.5 2.5 8 8M11 9v3.6a.9.9 0 0 1-.9.9H3.4a.9.9 0 0 1-.9-.9V5.9a.9.9 0 0 1 .9-.9H7",
   trash: "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.2a.9.9 0 0 0 .9.8h4a.9.9 0 0 0 .9-.8l.6-8.2M6.8 7v4M9.2 7v4",
   sun: "M8 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6M8 1.6v1.4M8 13v1.4M14.4 8H13M3 8H1.6M12.5 3.5l-1 1M4.5 11.5l-1 1M12.5 12.5l-1-1M4.5 4.5l-1-1",
+  plus: "M8 3v10M3 8h10",
+  minus: "M3 8h10",
+  undo: "M5.5 3 2.5 6l3 3M2.5 6h7a4 4 0 0 1 0 8H6",
+  redo: "M10.5 3l3 3-3 3M13.5 6h-7a4 4 0 0 0 0 8H10",
   moon: "M13 9.4A5.4 5.4 0 0 1 6.6 3a5.6 5.6 0 1 0 6.4 6.4",
 } as const;
 
@@ -65,9 +69,14 @@ export function Icon({ name, className = "size-4" }: { name: IconName; className
 
 type CardKind = "primary" | "normal" | "plain";
 
+/*
+ * No shadows, no fills pretending to be depth. A "normal" card is a hairline
+ * across the top of a section; "primary" is the one bounded panel a screen is
+ * allowed (a list that needs an edge).
+ */
 const cardClass: Record<CardKind, string> = {
-  primary: "rounded-lg border border-line/80 bg-raised/70 shadow-xl shadow-black/30",
-  normal: "rounded-lg border border-line bg-surface/80 shadow-lg shadow-black/20",
+  primary: "rounded-md border border-line bg-surface",
+  normal: "border-t border-line",
   plain: "",
 };
 
@@ -97,11 +106,11 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className={"flex flex-col gap-3 " + className}>
+    <section className={"flex flex-col gap-4 " + className}>
       <div className="flex items-baseline justify-between gap-4">
         <div>
           <h2 className="font-display text-mid font-semibold text-body">{title}</h2>
-          {hint ? <p className="mt-0.5 text-small text-muted">{hint}</p> : null}
+          {hint ? <p className="mt-0.5 text-small text-faint">{hint}</p> : null}
         </div>
         {action}
       </div>
@@ -118,7 +127,7 @@ export function Section({
 export function Columns({ children, min = "19rem" }: { children: ReactNode; min?: string }) {
   return (
     <div
-      className="grid items-start gap-5"
+      className="grid items-start gap-6"
       style={{ gridTemplateColumns: "repeat(auto-fill, minmax(" + min + ", 1fr))" }}
     >
       {children}
@@ -126,9 +135,49 @@ export function Columns({ children, min = "19rem" }: { children: ReactNode; min?
   );
 }
 
+/*
+ * The top of a screen: a 24px title, one quiet line under it, and room on the
+ * right for the screen's single primary action.
+ */
+export function PageHeader({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <header className="flex items-end justify-between gap-6">
+      <div className="min-w-0">
+        <h1 className="page-title">{title}</h1>
+        {hint ? <p className="mt-1 text-body text-muted">{hint}</p> : null}
+      </div>
+      {action}
+    </header>
+  );
+}
+
+/*
+ * A settings row: the label and its explanation on the left (4 of 12 columns),
+ * the control on the right (8), a hairline between rows. No box around either.
+ */
+export function SettingRow({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-12 items-start gap-x-6 gap-y-2 border-t border-line py-5 first:border-t-0">
+      <div className="col-span-4 min-w-0">
+        <div className="text-body font-medium text-body">{label}</div>
+        {hint ? <p className="mt-0.5 text-small text-faint">{hint}</p> : null}
+      </div>
+      <div className="col-span-8 min-w-0">{children}</div>
+    </div>
+  );
+}
+
 /* -------------------------------------------------------------- buttons -- */
 
-type ButtonKind = "primary" | "quiet" | "danger" | "warn" | "ghost";
+type ButtonKind = "primary" | "quiet" | "danger" | "warn" | "ghost" | "link";
 type ButtonSize = "small" | "mid" | "large";
 
 /*
@@ -138,10 +187,11 @@ type ButtonSize = "small" | "mid" | "large";
  */
 const buttonClass: Record<ButtonKind, string> = {
   primary: "bg-kick text-onkick hover:bg-kick/90 font-semibold",
-  quiet: "border border-line bg-raised text-body hover:border-muted/40",
-  danger: "border border-rose/40 bg-rose/10 text-rose-text hover:bg-rose/20",
+  quiet: "border border-line text-body hover:border-faint hover:bg-raised",
+  danger: "border border-rose/40 text-rose-text hover:bg-rose/10",
   warn: "bg-amber text-onkick hover:bg-amber/90 font-semibold",
   ghost: "text-muted hover:bg-raised hover:text-body",
+  link: "text-muted underline decoration-line underline-offset-4 hover:text-body hover:decoration-faint",
 };
 
 /*
@@ -151,8 +201,8 @@ const buttonClass: Record<ButtonKind, string> = {
  * time, so the default matches rather than needing a class at each call site.
  */
 const buttonSize: Record<ButtonSize, string> = {
-  small: "h-7 px-2.5 text-small",
-  mid: "h-9 px-3 text-body",
+  small: "h-8 px-2.5 text-small font-medium",
+  mid: "h-9 px-3 text-body font-medium",
   large: "h-10 px-5 text-mid font-semibold",
 };
 
@@ -160,6 +210,7 @@ export function Button({
   kind = "quiet",
   size = "mid",
   icon,
+  loading = false,
   className = "",
   children,
   ...rest
@@ -167,16 +218,20 @@ export function Button({
   kind?: ButtonKind;
   size?: ButtonSize;
   icon?: IconName;
+  /** Swaps the icon for a spinner and blocks clicks; the label stays so the button does not jump. */
+  loading?: boolean;
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   const base =
-    "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-45";
+    "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md transition-[color,background-color,border-color,opacity,transform] duration-90 active:scale-[0.97] active:duration-150 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100";
   return (
     <button
       type="button"
       {...rest}
+      disabled={rest.disabled || loading}
+      aria-busy={loading || undefined}
       className={[base, buttonClass[kind], buttonSize[size], className].join(" ")}
     >
-      {icon ? <Icon name={icon} className="size-4" /> : null}
+      {loading ? <Spinner className="size-4" /> : icon ? <Icon name={icon} className="size-4" /> : null}
       {children}
     </button>
   );
@@ -189,13 +244,13 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
     <label className="flex flex-col gap-1.5">
       <span className="text-small font-medium text-muted">{label}</span>
       {children}
-      {hint ? <span className="text-small text-muted/80">{hint}</span> : null}
+      {hint ? <span className="text-small text-faint">{hint}</span> : null}
     </label>
   );
 }
 
 const controlClass =
-  "h-9 w-full rounded-md border border-line bg-ink px-2.5 text-body text-body placeholder:text-muted/60 transition-colors hover:border-muted/30 focus:border-muted/50 disabled:opacity-45";
+  "h-9 w-full rounded-md border border-line bg-surface px-2.5 text-body text-body placeholder:text-faint transition-colors duration-90 hover:border-faint focus:border-faint focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:opacity-40";
 
 /*
  * Forwards its ref, because a caller sometimes needs the element itself - the
@@ -280,12 +335,12 @@ export function Dropdown({
         className={
           // No width here on purpose: a dropdown should be as wide as its
           // caller says, not as wide as whatever box it lands in.
-          "flex h-9 cursor-pointer items-center justify-between gap-2 rounded-md border border-line bg-ink px-2.5 text-body text-body transition-colors hover:border-muted/30 " +
+          "flex h-9 cursor-pointer items-center justify-between gap-2 rounded-md border border-line bg-surface px-2.5 text-body text-body transition-colors duration-90 hover:border-faint " +
           className
         }
       >
         <span className="truncate">{current?.label ?? value}</span>
-        <Icon name="chevron" className={"size-3.5 shrink-0 text-muted transition-transform " + (open ? "-rotate-90" : "rotate-90")} />
+        <Icon name="chevron" className={"size-3.5 shrink-0 text-faint transition-transform " + (open ? "-rotate-90" : "rotate-90")} />
       </button>
 
       {open && box
@@ -293,7 +348,7 @@ export function Dropdown({
             <div
               ref={menu}
               role="listbox"
-              className="appear fixed z-50 overflow-hidden rounded-md border border-line bg-surface py-1 shadow-xl shadow-black/40"
+              className="menu-in fixed z-50 overflow-hidden rounded-md border border-line bg-raised py-1 shadow-lg shadow-black/30"
               style={{ left: box.left, top: box.top, minWidth: box.width }}
             >
               {options.map((option) => {
@@ -309,8 +364,8 @@ export function Dropdown({
                       setOpen(false);
                     }}
                     className={
-                      "flex w-full items-center gap-2 px-3 py-1.5 text-left text-body transition-colors " +
-                      (on ? "bg-raised font-medium text-body" : "text-muted hover:bg-raised/60 hover:text-body")
+                      "flex min-h-8 w-full items-center gap-2 px-3 text-left text-body transition-colors duration-90 " +
+                      (on ? "font-medium text-body" : "text-muted hover:bg-line/60 hover:text-body")
                     }
                   >
                     <Icon
@@ -346,14 +401,14 @@ export function Toggle({
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={
-        "relative h-5 w-9 shrink-0 rounded-full border transition-colors " +
-        (checked ? "border-kick/50 bg-kick/30" : "border-line bg-ink")
+        "relative h-5 w-9 shrink-0 rounded-full border transition-colors duration-90 " +
+        (checked ? "border-kick bg-kick" : "border-faint/60 bg-transparent hover:border-faint")
       }
     >
       <span
         className={
-          "absolute top-0.5 size-3.5 rounded-full transition-all " +
-          (checked ? "left-4.5 bg-kick" : "left-0.5 bg-muted")
+          "absolute top-0.5 size-3.5 rounded-full transition-[left,background-color] duration-200 " +
+          (checked ? "left-4.5 bg-onkick" : "left-0.5 bg-faint")
         }
       />
     </button>
@@ -385,8 +440,8 @@ export function Checkbox({
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={
-        "grid size-4.5 shrink-0 place-items-center rounded border transition-colors " +
-        (checked ? "border-kick bg-kick text-onkick" : "border-muted/60 bg-ink hover:border-muted")
+        "grid size-4.5 shrink-0 place-items-center rounded-sm border transition-colors duration-90 " +
+        (checked ? "border-kick bg-kick text-onkick" : "border-faint/70 bg-transparent hover:border-muted")
       }
     >
       {checked ? <Icon name="check" className="size-3" /> : null}
@@ -399,9 +454,9 @@ export function Checkbox({
 type NoteKind = "error" | "warn" | "ok";
 
 const noteClass: Record<NoteKind, string> = {
-  error: "border-rose/40 bg-rose/10 text-rose-text",
-  warn: "border-amber/40 bg-amber/10 text-amber-text",
-  ok: "border-kick/40 bg-kick/10 text-kick-text",
+  error: "border-rose/30 bg-rose/8 text-rose-text",
+  warn: "border-amber/30 bg-amber/8 text-amber-text",
+  ok: "border-kick/30 bg-kick/8 text-kick-text",
 };
 
 const noteIcon: Record<NoteKind, IconName> = { error: "warn", warn: "warn", ok: "check" };
@@ -410,7 +465,7 @@ export function Note({ kind, children, action }: { kind: NoteKind; children: Rea
   return (
     <div
       className={
-        "appear flex items-start gap-2.5 rounded-md border px-3 py-2.5 text-body " + noteClass[kind]
+        (kind === "ok" ? "note-ok" : kind === "error" ? "note-error" : "appear") + " flex items-start gap-2.5 rounded-md border px-3 py-2 text-body " + noteClass[kind]
       }
     >
       <Icon name={noteIcon[kind]} className="mt-0.5 size-4 shrink-0" />
@@ -421,11 +476,11 @@ export function Note({ kind, children, action }: { kind: NoteKind; children: Rea
 }
 
 export function Badge({ kind = "neutral", children }: { kind?: NoteKind | "neutral"; children: ReactNode }) {
-  const tone = kind === "neutral" ? "border-line bg-raised text-muted" : noteClass[kind] + " bg-transparent";
+  const tone = kind === "neutral" ? "border-line text-muted" : noteClass[kind] + " bg-transparent";
   return (
     <span
       className={
-        "inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-mini uppercase tracking-wide " +
+        "inline-flex items-center rounded-sm border px-1.5 py-px font-mono text-mini uppercase tracking-wide " +
         tone
       }
     >
@@ -438,15 +493,15 @@ export function Badge({ kind = "neutral", children }: { kind?: NoteKind | "neutr
 
 export function EmptyState({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-line px-6 py-10 text-center">
-      <Icon name={icon} className="size-7 text-muted/50" />
-      <p className="max-w-[28rem] text-body text-muted">{children}</p>
+    <div className="appear flex items-start gap-3 border-t border-line py-8">
+      <Icon name={icon} className="mt-0.5 size-4 shrink-0 text-faint" />
+      <p className="max-w-[32rem] text-body text-muted">{children}</p>
     </div>
   );
 }
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={"overflow-hidden rounded bg-raised " + className} />;
+  return <div className={"animate-pulse overflow-hidden rounded-sm bg-raised " + className} />;
 }
 
 export function Spinner({ className = "size-4" }: { className?: string }) {
@@ -466,12 +521,12 @@ export function Spinner({ className = "size-4" }: { className?: string }) {
 export function ProgressBar({ value, kind = "ok" }: { value: number | null; kind?: NoteKind }) {
   const fill: Record<NoteKind, string> = { ok: "bg-kick", warn: "bg-amber", error: "bg-rose" };
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
+    <div className="h-1 w-full overflow-hidden rounded-full bg-line">
       {value === null ? (
         <div className={"bar-sweep h-full w-1/3 rounded-full " + fill[kind]} />
       ) : (
         <div
-          className={"h-full rounded-full transition-[width] duration-300 " + fill[kind]}
+          className={"h-full rounded-full transition-[width] duration-300 ease-out " + fill[kind]}
           style={{ width: Math.max(0, Math.min(1, value)) * 100 + "%" }}
         />
       )}

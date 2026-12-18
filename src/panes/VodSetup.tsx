@@ -509,10 +509,10 @@ function ModeCard({
       onClick={onPick}
       aria-pressed={active}
       className={
-        "flex h-full flex-col gap-2 rounded-lg border p-4 text-left transition-colors " +
+        "flex h-full flex-col gap-2 rounded-md border p-4 text-left transition-colors duration-90 " +
         (active
-          ? "border-kick/60 bg-raised/70"
-          : "border-line bg-surface/60 hover:border-muted/30")
+          ? "border-kick bg-raised"
+          : "border-line hover:border-faint")
       }
     >
       <span className="flex items-center gap-2">

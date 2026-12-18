@@ -121,8 +121,8 @@ export function UpdateNotice() {
   if (dismissed || !show) return null;
 
   return (
-    <div className="appear fixed bottom-6 left-6 z-50 w-[24rem] max-w-[calc(100vw-3rem)]">
-      <div className="flex flex-col gap-3 rounded-lg border border-kick/40 bg-surface p-4 shadow-2xl shadow-black/50">
+    <div className="slide-left fixed bottom-6 left-6 z-50 w-[24rem] max-w-[calc(100vw-3rem)]">
+      <div className="flex flex-col gap-3 rounded-md border border-kick/40 bg-surface p-4 shadow-lg shadow-black/30">
         <div className="flex items-start gap-2.5">
           <Icon name="download" className="mt-0.5 size-4 shrink-0 text-kick-text" />
           <div className="min-w-0 flex-1">

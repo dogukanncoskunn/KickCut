@@ -2,7 +2,7 @@ import { useT } from "../i18n";
 import { api } from "../lib/api";
 import type { JobProgress, JobState } from "../lib/api";
 import { bytes, timecode } from "../lib/format";
-import { Badge, Button, Card, Icon, Note, ProgressBar } from "../lib/ui";
+import { Badge, Button, Icon, Note, ProgressBar } from "../lib/ui";
 
 /* A job's state decides its accent, so a list is scannable at a glance. */
 const TONE: Record<JobState, "ok" | "warn" | "error" | "neutral"> = {
@@ -57,10 +57,7 @@ export function JobCard({
   const revealTarget = job.outputPath ?? job.outputDir;
 
   return (
-    <Card
-      kind={running || muxing ? "primary" : "normal"}
-      className={"appear flex flex-col gap-3 " + (compact ? "p-3.5" : "p-5")}
-    >
+    <div className={"flex flex-col gap-3 border-t border-line " + (compact ? "py-3" : "py-4")}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className="truncate text-body font-medium text-body" title={job.fileName}>
@@ -71,7 +68,7 @@ export function JobCard({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {running || muxing ? <span className="dot-running size-2 rounded-full bg-kick" /> : null}
+          {running || muxing ? <span className="dot-running size-1.5 rounded-full bg-kick" /> : null}
           <Badge kind={TONE[job.state]}>{t(`queue.state.${job.state}`)}</Badge>
         </div>
       </div>
@@ -127,7 +124,7 @@ export function JobCard({
 
       <div className="flex flex-wrap items-center gap-2">
         {running || job.state === "queued" ? (
-          <Button size="small" icon="pause" onClick={() => onPause?.(job.id)}>
+          <Button kind="quiet" size="small" icon="pause" onClick={() => onPause?.(job.id)}>
             {t("queue.pause")}
           </Button>
         ) : null}
@@ -143,7 +140,7 @@ export function JobCard({
           the app never granted, so both silently did nothing.
         */}
         <Button
-          kind={job.state === "done" ? "primary" : "quiet"}
+          kind={job.state === "done" ? "quiet" : "ghost"}
           size="small"
           icon="folder"
           onClick={() => void api.reveal(revealTarget).catch(() => {})}
@@ -157,13 +154,13 @@ export function JobCard({
           there would just be a second way to delete the record.
         */}
         {onCancel && isActive(job) ? (
-          <Button kind="danger" size="small" icon="close" onClick={() => onCancel(job.id)}>
+          <Button kind="ghost" size="small" icon="close" className="hover:text-rose-text" onClick={() => onCancel(job.id)}>
             {t("queue.cancel")}
           </Button>
         ) : null}
 
         {onRemove ? (
-          <Button kind="danger" size="small" icon="close" onClick={() => onRemove(job.id)}>
+          <Button kind="ghost" size="small" icon="close" className="hover:text-rose-text" onClick={() => onRemove(job.id)}>
             {t("queue.remove")}
           </Button>
         ) : null}
@@ -183,12 +180,12 @@ export function JobCard({
             onClick={() => onForget(job.id)}
             title={t("downloads.forget")}
             aria-label={t("downloads.forget")}
-            className="ml-auto grid h-7 w-8 shrink-0 place-items-center rounded-md text-rose-text transition-colors hover:bg-rose/15"
+            className="ml-auto grid size-8 shrink-0 place-items-center rounded-md text-muted transition-colors duration-90 hover:bg-raised hover:text-rose-text"
           >
-            <Icon name="trash" className="size-[1.15rem]" />
+            <Icon name="trash" className="size-4" />
           </button>
         ) : null}
       </div>
-    </Card>
+    </div>
   );
 }
