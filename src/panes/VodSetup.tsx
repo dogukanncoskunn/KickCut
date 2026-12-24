@@ -229,13 +229,6 @@ export function VodSetup({
         it keeps the wide column; the choices that are just a list of options
         read perfectly well in a narrow one beside it.
       */}
-      {/*
-        The columns stretch to the taller of the two. They used to be top
-        aligned, which meant the right one was only as tall as its own content
-        and the save block at its foot had no free space to be pushed into - so
-        the rail stopped short and the button sat opposite the middle of the
-        left column instead of level with the box that ends it.
-      */}
       <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(22rem,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           <Section title={t("setup.quality")}>
@@ -331,7 +324,11 @@ export function VodSetup({
           {visible ? screenBoxes : null}
         </div>
 
-        {/* What the choices on the left add up to, and the button that acts. */}
+        {/*
+          What the choices on the left add up to, and the button that acts.
+          The save block sticks to the bottom of the window on wide screens:
+          the queue on the left grows with every job and used to push it off.
+        */}
         <div className="flex min-w-0 flex-col gap-4">
           {plan ? (
             <Section title={t("setup.plan")}>
@@ -379,18 +376,8 @@ export function VodSetup({
             </Section>
           ) : null}
 
-          {/*
-            The save block is anchored to the foot of the rail.
-
-            The left column is the taller of the two - it carries the range, the
-            queue and the speed cap - so this one used to stop short and leave
-            the button floating in the middle of an empty half-column while the
-            left side ran on past it. Pushing this block down puts the action on
-            the same baseline as the last box opposite, and the slack collects
-            in one deliberate gap instead of a ragged edge.
-          */}
           {plan ? (
-            <Section title={t("setup.output")} className="mt-auto">
+            <Section title={t("setup.output")} className="xl:sticky xl:bottom-0 xl:z-10 xl:bg-ink xl:pt-2 xl:pb-4">
               <div className="flex flex-col gap-3">
                 <Card className="flex flex-col gap-3 p-4">
                   <div className="flex flex-col gap-1.5">
